@@ -175,14 +175,16 @@ class TransactionResource extends Resource
                     ])
                     ->columnSpanFull(),
                 Section::make('Layanan Servis (Daftar Harga)')
-                    ->description('Pilih layanan dari master Daftar Harga. Harganya masuk ke perhitungan dan bisa digabung dengan Biaya Servis, atau dipakai tanpa Biaya Servis.')
+                    ->description('Pilih minimal satu layanan dari Daftar Harga. Total biaya dihitung dari biaya layanan ditambah biaya lainnya.')
                     ->icon('heroicon-o-banknotes')
                     ->schema([
                         Select::make('price_list_picks')
-                            ->label('Layanan Terpilih')
+                            ->label('Biaya Layanan')
                             ->placeholder('Cari dan pilih layanan dari daftar harga')
                             ->native(false)
                             ->multiple()
+                            ->required()
+                            ->minItems(1)
                             ->options(fn (): array => static::getPriceListOptions())
                             ->searchable()
                             ->preload()
@@ -197,10 +199,10 @@ class TransactionResource extends Resource
                             })
                             ->columnSpanFull(),
                         RupiahInput::make('service_fee')
-                            ->label('Biaya Servis')
+                            ->label('Biaya Lainnya')
                             ->default(0)
                             ->live()
-                            ->helperText('Nominal yang dibayarkan customer untuk jasa servis.')
+                            ->helperText('Biaya tambahan di luar layanan yang dipilih. Isi 0 jika tidak ada.')
                             ->required(),
                         Select::make('payment_method')
                             ->label('Metode Pembayaran')
@@ -213,8 +215,10 @@ class TransactionResource extends Resource
                             ->native(false),
                         ...($canViewFinancial ? [
                             Placeholder::make('price_list_income_preview')
-                                ->label('Total Layanan Terpilih')
-                                ->content(fn (Get $get): string => Money::rupiah(static::sumPickedPriceListIncome($get('price_list_picks')))),
+                                ->label('Total Biaya')
+                                ->content(fn (Get $get): string => Money::rupiah(
+                                    static::sumPickedPriceListIncome($get('price_list_picks')) + (float) ($get('service_fee') ?: 0),
+                                )),
                         ] : []),
                     ])
                     ->columns(2)
@@ -314,7 +318,7 @@ class TransactionResource extends Resource
                             ->icon('heroicon-o-wrench-screwdriver')
                             ->schema([
                                 TextEntry::make('price_list_services')
-                                    ->label('Layanan Terpilih')
+                                    ->label('Biaya Layanan')
                                     ->listWithLineBreaks()
                                     ->state(fn (Transaction $record): array => $record->transactionItems
                                         ->whereNotNull('price_list_id')
@@ -323,12 +327,27 @@ class TransactionResource extends Resource
                                             : "{$item->item_name} x{$item->quantity}")
                                         ->values()->all())
                                     ->placeholder('Belum ada layanan daftar harga.'),
+                                TextEntry::make('service_fee')
+                                    ->label('Biaya Lainnya')
+                                    ->money('IDR', locale: 'id', decimalPlaces: 0)
+                                    ->visible($canViewFinancial),
+                                TextEntry::make('total_income')
+                                    ->label('Total Biaya')
+                                    ->helperText('Biaya layanan + biaya lainnya.')
+                                    ->money('IDR', locale: 'id', decimalPlaces: 0)
+                                    ->visible($canViewFinancial),
                             ]),
                     ])
                     ->columnSpanFull(),
                 Section::make('User Terlibat')
                     ->icon('heroicon-o-users')
                     ->schema([
+                        TextEntry::make('commission_income_base')
+                            ->label('Pendapatan Dasar Komisi')
+                            ->state(fn (Transaction $record): string => $record->total_income)
+                            ->money('IDR', locale: 'id', decimalPlaces: 0)
+                            ->helperText('Pendapatan = biaya layanan + biaya lainnya. Komisi tiap peserta = pendapatan x persentase komisi.')
+                            ->visible($canViewFinancial),
                         TextEntry::make('participants_summary')
                             ->label('Peserta Transaksi')
                             ->listWithLineBreaks()
@@ -337,7 +356,9 @@ class TransactionResource extends Resource
                                     return $user->name;
                                 }
                                 $commission = $record->commissions->firstWhere('user_id', $user->id);
-                                $suffix = $commission ? ' — '.$commission->percent.'% • '.Money::rupiah($commission->amount) : '';
+                                $suffix = $commission
+                                    ? ' — '.Money::rupiah($record->total_income).' x '.$commission->percent.'% = '.Money::rupiah($commission->amount)
+                                    : ' — Belum ada komisi.';
 
                                 return $user->name.$suffix;
                             })->all())
@@ -419,7 +440,7 @@ class TransactionResource extends Resource
                     ->color(fn (?string $state): string => $state === 'qris' ? 'info' : 'success')
                     ->sortable(),
                 TextColumn::make('service_fee')
-                    ->label('Biaya Servis')
+                    ->label('Biaya Lainnya')
                     ->money('IDR', locale: 'id', decimalPlaces: 0)
                     ->visible($canViewFinancial)
                     ->sortable(),
@@ -554,19 +575,19 @@ class TransactionResource extends Resource
             ->sum('subtotal');
 
         if ($serviceFee > 0 && $priceListIncome > 0) {
-            return 'Pendapatan dari Biaya Servis '.Money::rupiah($serviceFee)
-                .' dan Daftar Harga '.Money::rupiah($priceListIncome).'.';
+            return 'Pendapatan dari Biaya Lainnya '.Money::rupiah($serviceFee)
+                .' dan Biaya Layanan '.Money::rupiah($priceListIncome).'.';
         }
 
         if ($serviceFee > 0) {
-            return 'Pendapatan seluruhnya dari Biaya Servis '.Money::rupiah($serviceFee).'.';
+            return 'Pendapatan seluruhnya dari Biaya Lainnya '.Money::rupiah($serviceFee).'.';
         }
 
         if ($priceListIncome > 0) {
-            return 'Pendapatan seluruhnya dari Daftar Harga '.Money::rupiah($priceListIncome).'.';
+            return 'Pendapatan seluruhnya dari Biaya Layanan '.Money::rupiah($priceListIncome).'.';
         }
 
-        return 'Belum ada Biaya Servis atau layanan Daftar Harga pada transaksi ini.';
+        return 'Belum ada Biaya Lainnya atau Biaya Layanan pada transaksi ini.';
     }
 
     public static function lockAction(): Action
