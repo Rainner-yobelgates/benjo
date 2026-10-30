@@ -714,12 +714,11 @@ class TransactionResource extends Resource
 
     protected static function formatItemOptionLabel(Item $item): string
     {
-        $priceLabel = Money::rupiah($item->price ?? 0);
         $description = filled($item->description)
             ? ' - '.str($item->description)->limit(40)->toString()
             : '';
 
-        return "{$item->name} ({$priceLabel}){$description}";
+        return "{$item->name}{$description}";
     }
 
     /**
