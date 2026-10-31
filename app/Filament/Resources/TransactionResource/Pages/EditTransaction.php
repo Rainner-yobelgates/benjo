@@ -64,7 +64,6 @@ class EditTransaction extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            TransactionResource::customCommissionAction(),
             TransactionResource::lockAction(),
             Action::make('print')
                 ->label('Print PDF')
