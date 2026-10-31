@@ -21,11 +21,11 @@ class UserResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-users';
 
-    protected static ?string $navigationLabel = 'Pengguna';
+    protected static ?string $navigationLabel = 'Pekerja';
 
-    protected static ?string $modelLabel = 'User';
+    protected static ?string $modelLabel = 'Pekerja';
 
-    protected static ?string $pluralModelLabel = 'User';
+    protected static ?string $pluralModelLabel = 'Pekerja';
 
     protected static ?int $navigationSort = 90;
 
@@ -33,10 +33,10 @@ class UserResource extends Resource
     {
         return $schema
             ->components([
-                Section::make('Data User')
+                Section::make('Data Pekerja')
                     ->schema([
                         TextInput::make('name')
-                            ->label('Username')
+                            ->label('Nama Pekerja')
                             ->required()
                             ->maxLength(255)
                             ->unique('users', 'name', ignoreRecord: true),
@@ -44,7 +44,7 @@ class UserResource extends Resource
                             ->label('Password')
                             ->password()
                             ->revealable()
-                            ->helperText('Ditentukan saat user baru dibuat. Untuk mengubah password, hapus dan buat ulang user ini.')
+                            ->helperText('Ditentukan saat pekerja baru dibuat. Untuk mengubah password, hapus dan buat ulang pekerja ini.')
                             ->hiddenOn('edit')
                             ->required(),
                         Select::make('role_id')
@@ -79,7 +79,7 @@ class UserResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Username')
+                    ->label('Nama Pekerja')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('roles.name')
