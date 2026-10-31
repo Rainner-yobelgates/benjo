@@ -7,6 +7,7 @@ use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Attributes\Locked;
 
 class EditTransaction extends EditRecord
 {
@@ -33,6 +34,9 @@ class EditTransaction extends EditRecord
      */
     protected array $participantIds = [];
 
+    #[Locked]
+    public array $customCommissionPercents = [];
+
     /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -53,11 +57,14 @@ class EditTransaction extends EditRecord
         $this->record->refresh();
         $this->record->recalculateTotals();
         $this->record->syncCommissionParticipants($this->participantIds);
+        $this->record->applyCustomCommissionPercents($this->customCommissionPercents);
+        $this->record->syncDraftCommissionSnapshots();
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            TransactionResource::customCommissionAction(),
             TransactionResource::lockAction(),
             Action::make('print')
                 ->label('Print PDF')

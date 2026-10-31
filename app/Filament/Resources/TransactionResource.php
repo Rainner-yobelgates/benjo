@@ -20,6 +20,7 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -245,9 +246,13 @@ class TransactionResource extends Resource
                         ...($canViewFinancial ? [
                             Placeholder::make('commission_preview')
                                 ->label('Estimasi Komisi Peserta')
-                                ->content(fn (Get $get): string => static::commissionPreview(
+                                ->content(fn (Get $get, ?Transaction $record, $livewire): string => static::commissionPreview(
                                     $get('participant_ids'),
                                     (float) ($get('service_fee') ?: 0) + static::sumPickedPriceListIncome($get('price_list_picks')),
+                                    array_replace(
+                                        $record?->commissions()->pluck('custom_percent', 'user_id')->all() ?? [],
+                                        $livewire instanceof Pages\EditTransaction ? $livewire->customCommissionPercents : [],
+                                    ),
                                 ))
                                 ->columnSpanFull(),
                         ] : []),
@@ -607,38 +612,65 @@ class TransactionResource extends Resource
     public static function customCommissionAction(): Action
     {
         return Action::make('customCommission')
-            ->label('Atur Komisi Custom')
+            ->label('Komisi Custom')
             ->icon('heroicon-o-adjustments-horizontal')
             ->color('gray')
             ->authorize('update')
             ->visible(fn (Transaction $record): bool => $record->isDraft() && static::canViewFinancial())
             ->modalHeading('Atur Komisi Khusus Transaksi')
-            ->modalDescription('Pilih peserta lalu isi persen khusus. Kosongkan persen untuk kembali memakai pengaturan user.')
-            ->schema(function (Action $action): array {
+            ->modalDescription(fn ($livewire): string => 'Pilih peserta dan gunakan pilihan cepat atau ketik persentase lain. Persentase custom menggantikan default user. Kosongkan untuk kembali ke default.'
+                .($livewire instanceof Pages\EditTransaction ? ' Tekan Simpan transaksi untuk menyimpan perubahan komisi.' : ''))
+            ->schema(function (Action $action, $livewire): array {
                 /** @var Transaction $record */
                 $record = $action->getRecord();
-                $commissions = $record->commissions->keyBy('user_id');
+                $commissions = $record->commissions()->get()->keyBy('user_id');
+                $participants = $livewire instanceof Pages\EditTransaction
+                    ? User::query()->whereIn('id', static::extractParticipantIds($livewire->data ?? []))->get()
+                    : $record->participants()->get();
 
                 return [
                     Select::make('user_id')
                         ->label('User Terlibat')
-                        ->options($record->participants->mapWithKeys(function (User $user) use ($commissions): array {
+                        ->options($participants->mapWithKeys(function (User $user) use ($commissions): array {
                             $percent = $commissions->get($user->id)?->percent ?? $user->commission_percent;
 
                             return [$user->id => "{$user->name} ({$percent}%)"];
                         })->all())
                         ->required()
+                        ->live()
+                        ->afterStateUpdated(function (Set $set, ?string $state) use ($commissions, $livewire): void {
+                            $percent = $livewire instanceof Pages\EditTransaction && array_key_exists($state, $livewire->customCommissionPercents)
+                                ? $livewire->customCommissionPercents[$state]
+                                : $commissions->get($state)?->custom_percent;
+                            $set('custom_percent', $percent);
+                            $set('quick_percent', in_array((float) $percent, [7.5, 15.0, 60.0], true) ? (string) (float) $percent : null);
+                        })
                         ->searchable(),
+                    ToggleButtons::make('quick_percent')
+                        ->label('Pilihan Cepat')
+                        ->options(['7.5' => '7,5%', '15' => '15%', '60' => '60%'])
+                        ->inline()
+                        ->live()
+                        ->dehydrated(false)
+                        ->afterStateUpdated(fn (Set $set, mixed $state) => $set('custom_percent', $state)),
                     TextInput::make('custom_percent')
                         ->label('Persen Custom')
                         ->numeric()
                         ->minValue(0)
                         ->maxValue(100)
                         ->suffix('%')
+                        ->live()
+                        ->afterStateUpdated(fn (Set $set, mixed $state) => $set('quick_percent', filled($state) && in_array((float) $state, [7.5, 15.0, 60.0], true) ? (string) (float) $state : null))
+                        ->helperText('Isi 0 untuk komisi 0%. Kosongkan untuk memakai default user.')
                         ->nullable(),
                 ];
             })
-            ->action(function (array $data, Transaction $record): void {
+            ->action(function (array $data, Transaction $record, $livewire): void {
+                if ($livewire instanceof Pages\EditTransaction) {
+                    $livewire->customCommissionPercents[(int) $data['user_id']] = $data['custom_percent'] ?? null;
+
+                    return;
+                }
                 $record->applyCustomCommissionPercents([(int) $data['user_id'] => $data['custom_percent'] ?? null]);
                 $record->syncDraftCommissionSnapshots();
             });
@@ -767,12 +799,16 @@ class TransactionResource extends Resource
             ->all();
     }
 
-    protected static function commissionPreview(mixed $participantIds, float $grossAmount): string
+    protected static function commissionPreview(mixed $participantIds, float $grossAmount, array $customPercents = []): string
     {
         $participants = User::query()
             ->whereIn('id', array_filter((array) ($participantIds ?? [])))
             ->where('commission_percent', '>', 0)
             ->get();
+
+        foreach ($participants as $participant) {
+            $participant->commission_percent = $customPercents[$participant->id] ?? $participant->commission_percent;
+        }
 
         if ($participants->isEmpty()) {
             return filled($participantIds)
