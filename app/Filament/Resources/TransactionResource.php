@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Forms\Components\RupiahInput;
+use App\Filament\Forms\Components\CommissionParticipantSelect;
 use App\Filament\Resources\TransactionResource\Pages;
 use App\Models\Item;
 use App\Models\PriceList;
@@ -230,7 +231,7 @@ class TransactionResource extends Resource
                     ->description('Komisi dihitung dari total biaya transaksi untuk setiap pekerja yang dipilih.')
                     ->icon('heroicon-o-users')
                     ->schema([
-                        Select::make('participant_ids')
+                        CommissionParticipantSelect::make('participant_ids')
                             ->label('Pekerja Terlibat')
                             ->hintAction(static::customCommissionAction()->button())
                             ->placeholder('Pilih pekerja yang terlibat dalam transaksi')
@@ -825,10 +826,9 @@ class TransactionResource extends Resource
             ->get()
             ->mapWithKeys(function (User $user) use ($customPercents): array {
                 $custom = $customPercents[$user->id] ?? null;
-                $percent = $custom ?? $user->commission_percent;
-                $label = $custom !== null ? "{$percent}% custom" : "{$percent}%";
+                $percent = rtrim(rtrim(number_format((float) ($custom ?? $user->commission_percent), 2, ',', ''), '0'), ',');
 
-                return [$user->id => "{$user->name} ({$label})"];
+                return [$user->id => $user->name.' ('.$percent.'%'.($custom !== null ? ' custom' : '').')'];
             })
             ->all();
     }
