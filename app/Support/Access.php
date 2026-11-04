@@ -31,6 +31,8 @@ class Access
 
     public const TRANSACTIONS_DELETE = 'transactions.delete';
 
+    public const COMMISSIONS_VIEW = 'commissions.view';
+
     public const ITEMS_VIEW_ANY = self::ITEMS_VIEW;
 
     public const ITEMS_VIEW = 'items.view';
@@ -118,6 +120,7 @@ class Access
     private const MODULE_LABELS = [
         'dashboard' => 'Dashboard',
         'transactions' => 'Transaksi',
+        'commissions' => 'Komisi',
         'items' => 'Barang',
         'price_lists' => 'Daftar Harga',
         'cashouts' => 'Cashout',
@@ -135,6 +138,7 @@ class Access
     private const MODULE_ORDER = [
         'dashboard' => 1,
         'transactions' => 2,
+        'commissions' => 3,
         'items' => 3,
         'price_lists' => 4,
         'cashouts' => 5,
@@ -184,6 +188,8 @@ class Access
             Access::TRANSACTIONS_VIEW_FINANCIAL,
             Access::TRANSACTIONS_LOCK,
             Access::TRANSACTIONS_DELETE,
+
+            Access::COMMISSIONS_VIEW,
 
             Access::ITEMS_VIEW,
             Access::ITEMS_CREATE,

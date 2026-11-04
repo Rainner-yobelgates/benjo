@@ -7,6 +7,7 @@ use App\Models\Transaction;
 use App\Models\TransactionCommission;
 use App\Models\User;
 use App\Support\Money;
+use App\Support\Access;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Carbon;
@@ -33,6 +34,16 @@ class MyCommissionPage extends Page
     public string $monthlyStart = '';
 
     public ?int $selectedUserId = null;
+
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->can(Access::COMMISSIONS_VIEW) ?? false;
+    }
+
+    public function boot(): void
+    {
+        abort_unless(static::canAccess(), 403);
+    }
 
     public function mount(): void
     {
