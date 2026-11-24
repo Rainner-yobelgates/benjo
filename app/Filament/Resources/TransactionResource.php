@@ -131,6 +131,10 @@ class TransactionResource extends Resource
                     ->description('Isi identitas customer dan informasi kendaraan yang sedang dikerjakan.')
                     ->icon('heroicon-o-user')
                     ->schema([
+                        DatePicker::make('transaction_date')
+                            ->label('Tanggal Transaksi')
+                            ->default(fn (): string => today('Asia/Jakarta')->toDateString())
+                            ->required(),
                         TextInput::make('customer_name')
                             ->label('Nama Customer')
                             ->required()

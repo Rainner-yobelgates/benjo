@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\TransactionResource\Pages;
 
 use App\Filament\Resources\TransactionResource;
-use App\Models\Transaction;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateTransaction extends CreateRecord
@@ -45,11 +44,6 @@ class CreateTransaction extends CreateRecord
         $this->priceListPicks = TransactionResource::extractPriceListPicks($data);
         $this->participantIds = TransactionResource::extractParticipantIds($data);
         unset($data['price_list_picks'], $data['participant_ids']);
-
-        $transactionDate = now();
-
-        $data['transaction_date'] = $transactionDate->toDateString();
-        $data['transaction_number'] = Transaction::generateTransactionNumber($transactionDate);
 
         return $data;
     }

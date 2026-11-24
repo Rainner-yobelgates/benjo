@@ -16,6 +16,7 @@ class Transaction extends Model
     public const STATUS_LOCKED = 'locked';
 
     protected $fillable = [
+        'transaction_date',
         'customer_name',
         'customer_phone',
         'vehicle_name',
@@ -38,7 +39,7 @@ class Transaction extends Model
     protected static function booted(): void
     {
         static::creating(function (Transaction $transaction): void {
-            $transaction->transaction_date ??= today();
+            $transaction->transaction_date ??= today('Asia/Jakarta')->toDateString();
             $transaction->transaction_number ??= static::generateTransactionNumber($transaction->transaction_date);
             $transaction->status ??= self::STATUS_DRAFT;
         });
