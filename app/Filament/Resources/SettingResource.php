@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\SettingResource\Pages;
 use App\Models\Setting;
+use App\Support\ShopLogo;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
@@ -50,7 +51,11 @@ class SettingResource extends Resource
                             ->disk('public')
                             ->directory('settings')
                             ->visibility('public')
-                            ->image()
+                            ->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                            ->rules(['extensions:png,jpg,jpeg,webp', 'dimensions:max_width=2048,max_height=2048'])
+                            ->maxSize(2048)
+                            ->preventFilePathTampering()
+                            ->saveUploadedFileUsing(ShopLogo::store(...))
                             ->imageEditor()
                             ->openable()
                             ->downloadable(),

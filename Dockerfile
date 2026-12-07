@@ -30,6 +30,8 @@ FROM ronaregen/php:frankenphp-latest AS app
 # the bind-mounted storage/data dirs (see entrypoint.sh) — the base image only
 # ships busybox's setpriv, which doesn't support --reuid/--regid.
 RUN apk add --no-cache su-exec
+RUN php -r 'exit(extension_loaded("gd") && imagetypes() & IMG_WEBP ? 0 : 1);' \
+    || install-php-extensions gd
 
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/app.ini
 
@@ -74,6 +76,7 @@ EXPOSE 8000
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["php", "artisan", "octane:frankenphp", \
+     "--caddyfile=docker/Caddyfile", \
      "--workers=auto", \
      "--max-requests=500", \
      "--host=0.0.0.0", \
